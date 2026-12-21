@@ -91,8 +91,21 @@ if "active_sheet" not in st.session_state or st.session_state.active_sheet not i
     st.session_state.active_sheet = sheet_names[0]
 
 # 3. Sidebar Navigation & Tools
+if "admin_view" not in st.session_state:
+    st.session_state.admin_view = False
+
 with st.sidebar:
-    st.title("Argust AI")
+    # Top-left Argust AI Logo + Secret Developer Portal Trigger
+
+    logo_col, title_col = st.columns([1, 2.5])
+    with logo_col:
+        if os.path.exists("argust_icon.png"):
+            st.image("argust_icon.png", width=52)
+    with title_col:
+        if st.button("Argust AI", key="secret_logo_btn", help="Argust AI Super-App"):
+            st.session_state.admin_view = not st.session_state.admin_view
+            st.rerun()
+
     st.caption("All-in-One Intelligent Super-App")
     st.markdown(f"👤 Signed in as **`{current_user}`**")
     if st.button("🚪 Sign Out", use_container_width=True):
@@ -203,53 +216,80 @@ with st.sidebar:
                     revoke_api_key(k_hash)
                     st.rerun()
 
-        st.divider()
-        st.markdown("**🛡️ Admin Control Panel (Owner Only)**")
-        try:
-            admin_pin = str(st.secrets.get("ARGUST_ADMIN_PIN", os.getenv("ARGUST_ADMIN_PIN", "0909")))
-        except Exception:
-            admin_pin = os.getenv("ARGUST_ADMIN_PIN", "0909")
+# =========================================================
+# SECRET DEVELOPER ADMIN CONTROL PANEL (TRIGGERED BY LOGO)
+# =========================================================
+if st.session_state.get("admin_view", False):
+    col_back, _ = st.columns([1, 4])
+    if col_back.button("← Back to Argust AI", use_container_width=True):
+        st.session_state.admin_view = False
+        st.rerun()
 
-        if "is_argust_admin" not in st.session_state:
-            st.session_state.is_argust_admin = False
+    st.title("🛡️ Argust Developer Control Center")
+    st.caption(f"Restricted Owner Portal • Engineered by {CREATOR_NAME} ({CREATOR_NICKNAME})")
 
-        if not st.session_state.is_argust_admin:
-            pin_try = st.text_input("Enter Admin PIN", type="password", key="admin_pin_box")
-            if st.button("🔓 Unlock Admin Panel", use_container_width=True):
+    try:
+        admin_pin = str(st.secrets.get("ARGUST_ADMIN_PIN", os.getenv("ARGUST_ADMIN_PIN", "0909")))
+    except Exception:
+        admin_pin = os.getenv("ARGUST_ADMIN_PIN", "0909")
+
+    if "is_argust_admin" not in st.session_state:
+        st.session_state.is_argust_admin = False
+
+    if not st.session_state.is_argust_admin:
+        with st.form("dev_pin_gate"):
+            pin_try = st.text_input("Enter Developer PIN to unlock Admin Control Panel", type="password")
+            if st.form_submit_button("🔓 Unlock Developer Panel", type="primary"):
                 if pin_try == admin_pin:
                     st.session_state.is_argust_admin = True
                     st.rerun()
                 else:
-                    st.error("Invalid Admin PIN.")
-        else:
-            if st.button("🔒 Lock Admin Panel", use_container_width=True):
-                st.session_state.is_argust_admin = False
-                st.rerun()
+                    st.error("Access Denied: Invalid Developer PIN.")
+    else:
+        if st.button("🔒 Lock Developer Panel"):
+            st.session_state.is_argust_admin = False
+            st.rerun()
 
-            users_db = load_users()
-            st.markdown(f"**Registered Users ({len(users_db)}):**")
+        st.divider()
+        users_db = load_users()
+        all_keys = load_keys()
+
+        m1, m2 = st.columns(2)
+        m1.metric("Total Registered Users", len(users_db))
+        m2.metric("Total Active API Keys", len(all_keys))
+
+        st.subheader("👥 Registered Users & Private Notebooks")
+        if not users_db:
+            st.info("No registered users yet.")
+        else:
             for uname, udata in users_db.items():
-                st.caption(
-                    f"• **{uname}** (Joined: {udata.get('created', 'N/A')} | Sheets: {len(udata.get('notebook', {}))})"
+                st.markdown(
+                    f"- **`{uname}`** (Display: {udata.get('display_name', uname)}) — "
+                    f"Joined: `{udata.get('created', 'N/A')}` | Notebook Sheets: `{len(udata.get('notebook', {}))}`"
                 )
 
-            st.markdown("**All Platform API Keys (Inspect & Revoke):**")
+        st.divider()
+        st.subheader("🔑 All Platform API Keys (Monitor & Revoke)")
+        if not all_keys:
+            st.info("No active API keys on the server.")
+        else:
             for k_hash, meta in list(all_keys.items()):
                 lim = meta.get("max_requests", 0)
                 used = meta.get("used_requests", 0)
-                quota_txt = f"{used}/{lim}" if lim > 0 else f"{used}/∞"
-                ca, cb = st.columns([4, 1])
-                ca.markdown(
-                    f"**{meta.get('label')}** by `{meta.get('owner', 'unknown')}` ({quota_txt})\n`{meta.get('prefix')}`"
-                )
-                if cb.button("🚫", key=f"admrev_{k_hash}", help="Revoke user key for misuse"):
+                quota_txt = f"{used} / {lim}" if lim > 0 else f"{used} / Unlimited"
+
+                k_col1, k_col2, k_col3 = st.columns([3, 2, 1])
+                k_col1.markdown(f"**{meta.get('label', 'Key')}**\n`{meta.get('prefix', '')}`")
+                k_col2.markdown(f"Owner: **`{meta.get('owner', 'unknown')}`**\nUsage: `{quota_txt}`")
+                if k_col3.button("🚫 Revoke", key=f"adm_full_rev_{k_hash}", type="primary"):
                     revoke_api_key(k_hash)
                     st.rerun()
 
 # =========================================================
 # PAGE 1: AI CHAT (PRIVATE USER NOTEBOOK SHEET)
 # =========================================================
-if active_page == "💬 AI Chat":
+elif active_page == "💬 AI Chat":
+
     st.title(f"💬 Argust AI — {st.session_state.active_sheet}")
     current_messages = user_notebook[st.session_state.active_sheet]
 
