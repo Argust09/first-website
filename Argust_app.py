@@ -69,11 +69,13 @@ if not st.session_state.logged_in_user:
 
         auth_tab1, auth_tab2 = st.tabs(["🔐 Sign In", "✨ Create Account"])
 
-    with auth_tab1:
-     with st.form("login_form"):
-                l_user = st.text_input("Username")
-                l_pass = st.text_input("PIN or Password", type="password")
-                if st.form_submit_button("🚀 Enter Argust AI", type="primary", use_container_width=True):
+        with auth_tab1:
+            l_user = st.text_input("Username", key="login_user_input")
+            l_pass = st.text_input("PIN or Password", type="password", key="login_pass_input")
+            if st.button("🚀 Enter Argust AI", type="primary", use_container_width=True, key="login_submit_btn"):
+                if not l_user.strip() or not l_pass.strip():
+                    st.warning("Please type both your Username and PIN/Password.")
+                else:
                     ok, res, token = authenticate_user(l_user, l_pass, client_ip, client_device)
                     if ok:
                         st.session_state.logged_in_user = res
@@ -82,11 +84,13 @@ if not st.session_state.logged_in_user:
                     else:
                         st.error(res)
 
-     with auth_tab2:
-            with st.form("signup_form"):
-                s_user = st.text_input("Choose a Username", placeholder="e.g., tunde_01")
-                s_pass = st.text_input("Create a PIN or Password (min 4 chars)", type="password")
-                if st.form_submit_button("📓 Create My Private Notebook", type="primary", use_container_width=True):
+        with auth_tab2:
+            s_user = st.text_input("Choose a Username", placeholder="e.g., tunde_01", key="signup_user_input")
+            s_pass = st.text_input("Create a PIN or Password (min 4 chars)", type="password", key="signup_pass_input")
+            if st.button("📓 Create My Private Notebook", type="primary", use_container_width=True, key="signup_submit_btn"):
+                if not s_user.strip() or not s_pass.strip():
+                    st.warning("Please enter a Username and a 4+ character PIN/Password.")
+                else:
                     ok, res, token = register_user(s_user, s_pass, client_ip, client_device)
                     if ok:
                         st.session_state.logged_in_user = res
