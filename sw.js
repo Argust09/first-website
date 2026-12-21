@@ -1,4 +1,4 @@
-const CACHE_NAME = "argust-ai-v2";
+const CACHE_NAME = "argust-ai-v3";
 const ASSETS_TO_CACHE = [
   "/",
   "/index.html",
