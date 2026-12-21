@@ -171,9 +171,12 @@ with st.sidebar:
         st.caption("Create a personal API key with a custom request limit.")
         new_label = st.text_input("Key Name", placeholder="e.g., My Portfolio Bot", key="user_key_lbl")
         limit_choice = st.selectbox(
-            "Request Limit (Groq-style Quota)",
-            format_func=lambda x: "Unlimited Requests" if x == 0 else f"Max {x} Requests",
-        )
+    "Request Limit (Groq-style Quota)",
+    (0, 10, 50, 100, 500, 1000),
+    format_func=lambda x: (
+        "Unlimited Requests" if x == 0 else f"Max {x} Requests"
+    ),
+)
         if st.button("➕ Create My API Key", use_container_width=True):
             if new_label.strip():
                 fresh_key = issue_new_api_key(
