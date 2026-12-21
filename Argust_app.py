@@ -51,20 +51,12 @@ except Exception:
 if "logged_in_user" not in st.session_state:
     st.session_state.logged_in_user = None
 
-# Auto-restore login if a valid device session token is in the URL (?session=...)
-url_token = st.query_params.get("session", "")
-if not st.session_state.logged_in_user and url_token:
-    restored_user = verify_device_session(url_token)
-    if restored_user:
-        st.session_state.logged_in_user = restored_user
-
 # Double-check user hasn't been banned mid-session
 if st.session_state.logged_in_user:
     all_u = load_users()
     if all_u.get(st.session_state.logged_in_user, {}).get("banned", False):
         st.session_state.logged_in_user = None
-        st.query_params.clear()
-
+     
 if not st.session_state.logged_in_user:
     col_left, col_mid, col_right = st.columns([1, 2, 1])
     with col_mid:
@@ -106,8 +98,6 @@ if not st.session_state.logged_in_user:
     st.stop()
 
 current_user = st.session_state.logged_in_user
-if st.session_state.get("device_token"):
-    st.query_params["session"] = st.session_state.device_token
 
 if os.path.exists("argust_icon.png"):
     st.logo("argust_icon.png")
@@ -150,8 +140,8 @@ with st.sidebar:
     st.markdown(f"👤 Signed in as **`{current_user}`**")
     if st.button("🚪 Sign Out", use_container_width=True):
          clear_device_session(current_user, st.query_params.get("session", ""))
-    st.query_params.clear()
     st.session_state.logged_in_user = None
+    st.session_state.device_token = ""
     st.session_state.is_argust_admin = False
     st.rerun()
 
