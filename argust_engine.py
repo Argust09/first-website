@@ -780,12 +780,23 @@ def serve_manifest():
     raise HTTPException(status_code=404)
 
 @api_app.get("/sw.js")
-from fastapi.responses import FileResponse, Response
+def serve_service_worker():
+  if os.path.exists("sw.js"):
+    return FileResponse("sw.js", media_type="application/javascript")
+  raise HTTPException(status_code=404)
+
+
+@api_app.get("/googledc8a42f6b71d718f.html")
+def serve_google_verification():
+  return FileResponse("googledc8a42f6b71d718f.html")
 
 
 @api_app.get("/robots.txt")
 def serve_robots():
-  content = "User-agent: *\nAllow: /\nSitemap: https://onrender.com"
+  content = (
+      "User-agent: *\nAllow: /\nSitemap:"
+      " https://onrender.com"
+  )
   return Response(content=content, media_type="text/plain")
 
 
@@ -799,14 +810,3 @@ def serve_sitemap():
   </url>
 </urlset>"""
   return Response(content=xml_content, media_type="application/xml")
-def serve_service_worker():
-    if os.path.exists("sw.js"):
-        return FileResponse("sw.js", media_type="application/javascript")
-    raise HTTPException(status_code=404)
-
-@api_app.post("/v1/chat")
-def external_chat(
-    req: ExternalChatRequest, api_key: str = Depends(check_header)
-):
-    reply = generate_light_response(req.prompt, req.style, req.use_search)
-    return {"model": "argust-v2", "reply": reply}
