@@ -32,10 +32,98 @@ if not BACKEND_LLM_KEY:
 BACKEND_LLM_URL = "https://api." + "groq.com" + "/openai/v1"
 BACKEND_MODEL = "llama-3.1-8b-instant"
 
+KEYS_FILE = "argust_api_keys.json"
+MEMORY_FILE = "argust_memory.json"
+USERS_FILE = "argust_users.json"
+
+# Loaded safely from Render / Streamlit Secrets environment variables
+BACKEND_LLM_KEY = os.getenv("GROQ_API_KEY", "")
+if not BACKEND_LLM_KEY:
+    try:
+        import streamlit as st
+        BACKEND_LLM_KEY = st.secrets.get("GROQ_API_KEY", "")
+    except Exception:
+        pass
+
+BACKEND_LLM_URL = "https://api." + "groq.com" + "/openai/v1"
+BACKEND_MODEL = "llama-3.1-8b-instant"
+
 # ==========================================
-# 1. API KEY ISSUER, VERIFIER & REVOKER
+# 1. USER ACCOUNTS & PRIVATE CHAT NOTEBOOKS
 # ==========================================
-def load_keys():
+def load_users() -> dict:
+    if os.path.exists(USERS_FILE):
+        try:
+            with open(USERS_FILE, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {}
+    return {}
+
+def save_users(users_dict: dict):
+    with open(USERS_FILE, "w", encoding="utf-8") as f:
+        json.dump(users_dict, f, indent=2)
+
+def register_user(username: str, password: str) -> tuple[bool, str]:
+    clean_user = re.sub(r"[^a-zA-Z0-9_.-]", "", username.strip()).lower()
+    if len(clean_user) < 3:
+        return False, "Username must be at least 3 characters (letters, numbers, _ or -)."
+    if len(password.strip()) < 4:
+        return False, "PIN / Password must be at least 4 characters."
+
+    users = load_users()
+    if clean_user in users:
+        return False, "That username is already taken. Please choose another or Sign In."
+
+    pw_hash = hashlib.sha256(password.strip().encode()).hexdigest()
+    # Automatically create the user's private "Textbook" with their first "Sheet" (chat)
+    users[clean_user] = {
+        "display_name": username.strip(),
+        "pw_hash": pw_hash,
+        "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "notebook": {
+            "Sheet 1 — Welcome": [
+                {
+                    "role": "assistant",
+                    "content": f"Welcome to your private Argust Notebook, **{username.strip()}**! 📓 Every chat sheet here belongs strictly to you."
+                }
+            ]
+        }
+    }
+    save_users(users)
+    return True, clean_user
+
+def authenticate_user(username: str, password: str) -> tuple[bool, str]:
+    clean_user = re.sub(r"[^a-zA-Z0-9_.-]", "", username.strip()).lower()
+    users = load_users()
+    if clean_user not in users:
+        return False, "Account not found. Switch to 'Create Account' to sign up!"
+    pw_hash = hashlib.sha256(password.strip().encode()).hexdigest()
+    if not secrets.compare_digest(pw_hash, users[clean_user]["pw_hash"]):
+        return False, "Incorrect PIN / Password."
+    return True, clean_user
+
+def get_user_notebook(username: str) -> dict:
+    users = load_users()
+    if username in users:
+        nb = users[username].get("notebook", {})
+        if not nb:
+            nb = {"Sheet 1": [{"role": "assistant", "content": "New private chat sheet ready!"}]}
+            users[username]["notebook"] = nb
+            save_users(users)
+        return nb
+    return {}
+
+def save_user_notebook(username: str, notebook_dict: dict):
+    users = load_users()
+    if username in users:
+        users[username]["notebook"] = notebook_dict
+        save_users(users)
+
+# ==========================================
+# 2. API KEY ISSUER, RATE LIMITER & ADMIN REVOKER
+# ==========================================
+def load_keys() -> dict:
     if os.path.exists(KEYS_FILE):
         try:
             with open(KEYS_FILE, "r", encoding="utf-8") as f:
@@ -44,31 +132,51 @@ def load_keys():
             return {}
     return {}
 
-def save_keys(keys_dict):
+def save_keys(keys_dict: dict):
     with open(KEYS_FILE, "w", encoding="utf-8") as f:
         json.dump(keys_dict, f, indent=2)
 
-def issue_new_api_key(user_label: str) -> str:
+def issue_new_api_key(user_label: str, owner: str = "admin", max_requests: int = 0) -> str:
+    """Issues an API key tagged with owner username and optional request limit (0 = unlimited)."""
     raw_key = f"argust_sk_{secrets.token_urlsafe(24)}"
     key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
     keys = load_keys()
     keys[key_hash] = {
         "label": user_label,
+        "owner": owner,
         "prefix": raw_key[:15] + "...",
+        "max_requests": int(max_requests),
+        "used_requests": 0,
         "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
     }
     save_keys(keys)
     return raw_key
 
-def verify_api_key(provided_key: str) -> bool:
+def verify_and_consume_api_key(provided_key: str) -> tuple[bool, str]:
+    """Verifies key validity AND enforces the user's Groq-style request limit."""
     if not provided_key:
-        return False
+        return False, "Missing API Key"
     provided_hash = hashlib.sha256(provided_key.encode()).hexdigest()
     keys = load_keys()
-    return any(
-        secrets.compare_digest(provided_hash, stored_hash)
-        for stored_hash in keys.keys()
+
+    matched_hash = next(
+        (h for h in keys.keys() if secrets.compare_digest(provided_hash, h)),
+        None
     )
+    if not matched_hash:
+        return False, "Invalid or revoked Argust API Key"
+
+    meta = keys[matched_hash]
+    limit = int(meta.get("max_requests", 0))
+    used = int(meta.get("used_requests", 0))
+
+    if limit > 0 and used >= limit:
+        return False, f"API Key rate limit reached ({used}/{limit} requests used)."
+
+    meta["used_requests"] = used + 1
+    keys[matched_hash] = meta
+    save_keys(keys)
+    return True, "OK"
 
 def revoke_api_key(key_hash: str) -> bool:
     keys = load_keys()
@@ -79,12 +187,11 @@ def revoke_api_key(key_hash: str) -> bool:
     return False
 
 if not os.path.exists(KEYS_FILE):
-    master_key = issue_new_api_key("Argust Master Internal Key")
+    master_key = issue_new_api_key("Argust Master Internal Key", owner="admin", max_requests=0)
     with open("argust_master.key", "w", encoding="utf-8") as f:
         f.write(master_key)
-
 # ==========================================
-# 2. CUSTOM MEMORY ("REMEMBER THAT...")
+# 2b. CUSTOM MEMORY ("REMEMBER THAT...")
 # ==========================================
 def save_custom_memory(mem_dict: dict):
     with open(MEMORY_FILE, "w", encoding="utf-8") as f:
@@ -751,10 +858,9 @@ api_app.add_middleware(
 api_key_header = APIKeyHeader(name="X-API-Key")
 
 def check_header(api_key: str = Security(api_key_header)):
-    if not verify_api_key(api_key):
-        raise HTTPException(
-            status_code=403, detail="Invalid or revoked Argust API Key"
-        )
+    ok, msg = verify_and_consume_api_key(api_key)
+    if not ok:
+        raise HTTPException(status_code=403, detail=msg)
     return api_key
 
 class ExternalChatRequest(BaseModel):

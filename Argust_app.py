@@ -10,171 +10,268 @@ import math
 from argust_engine import (
     CREATOR_NAME,
     CREATOR_NICKNAME,
+    authenticate_user,
     delete_custom_memory,
-    extract_document_text, 
+    extract_document_text,
     generate_exam_quiz,
     generate_light_response,
+    generate_offline_quiz,
     get_category_updates,
+    get_user_notebook,
     issue_new_api_key,
     load_custom_memory,
     load_keys,
+    load_users,
+    register_user,
     revoke_api_key,
+    save_user_notebook,
     teach_argust,
     verify_exam_answers_online,
-    generate_offline_quiz,
-)
+ )
 
 HISTORY_FILE = "argust_chats.json"
 
 # 1. Page Configuration
 icon_path = "argust_icon.png" if os.path.exists("argust_icon.png") else "🤖"
 st.set_page_config(page_title="Argust AI Super-App", page_icon=icon_path, layout="centered")
+if "logged_in_user" not in st.session_state:
+     st.session_state.logged_in_user = None
+
+if "logged_in_user" not in st.session_state:
+    st.session_state.logged_in_user = None
+
+if not st.session_state.logged_in_user:
+    col_left, col_mid, col_right = st.columns([1, 2, 1])
+    with col_mid:
+        if os.path.exists("argust_icon.png"):
+            st.image("argust_icon.png", width=85)
+        st.title("Welcome to Argust AI")
+        st.caption(
+            f"Engineered by {CREATOR_NAME} ({CREATOR_NICKNAME}) • Sign in to open your private chat notebook."
+        )
+
+        auth_tab1, auth_tab2 = st.tabs(["🔐 Sign In", "✨ Create Account"])
+
+        with auth_tab1:
+            with st.form("login_form"):
+                l_user = st.text_input("Username")
+                l_pass = st.text_input("PIN or Password", type="password")
+                if st.form_submit_button("🚀 Enter Argust AI", type="primary", use_container_width=True):
+                    ok, res = authenticate_user(l_user, l_pass)
+                    if ok:
+                        st.session_state.logged_in_user = res
+                        st.rerun()
+                    else:
+                        st.error(res)
+
+        with auth_tab2:
+            with st.form("signup_form"):
+                s_user = st.text_input("Choose a Username", placeholder="e.g., tunde_01")
+                s_pass = st.text_input("Create a PIN or Password (min 4 chars)", type="password")
+                if st.form_submit_button("📓 Create My Private Notebook", type="primary", use_container_width=True):
+                    ok, res = register_user(s_user, s_pass)
+                    if ok:
+                        st.session_state.logged_in_user = res
+                        st.success("Account & private notebook created!")
+                        st.rerun()
+                    else:
+                        st.error(res)
+    st.stop()
+
+current_user = st.session_state.logged_in_user
+
 if os.path.exists("argust_icon.png"):
     st.logo("argust_icon.png")
 
-# 2. Chat History Helpers
-def load_chats():
-    if os.path.exists(HISTORY_FILE):
-        try:
-            with open(HISTORY_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            return {}
-    return {}
+# 2. Private User Notebook Helpers ("Textbook & Sheets")
+user_notebook = get_user_notebook(current_user)
+sheet_names = list(user_notebook.keys())
 
-def save_chats(chats):
-    with open(HISTORY_FILE, "w", encoding="utf-8") as f:
-        json.dump(chats, f, indent=2)
-
-if "chats" not in st.session_state:
-    st.session_state.chats = load_chats()
-
-if (
-    "current_chat_id" not in st.session_state
-    or st.session_state.current_chat_id not in st.session_state.chats
-):
-    new_id = str(uuid.uuid4())
-    st.session_state.chats[new_id] = {"title": "New Chat", "messages": list()}
-    st.session_state.current_chat_id = new_id
+if "active_sheet" not in st.session_state or st.session_state.active_sheet not in sheet_names:
+    st.session_state.active_sheet = sheet_names[0]
 
 # 3. Sidebar Navigation & Tools
 with st.sidebar:
     st.title("Argust AI")
     st.caption("All-in-One Intelligent Super-App")
-
-    active_page = st.radio(
-    "Navigate",
-    [
-        "💬 AI Chat",
-        "📚 Study & Exam Prep",
-        "📰 Live Updates Hub",
-        "🧮 Scientific Calculator",
-        "🌐 World Clock",
-    ],
-)
+    st.markdown(f"👤 Signed in as **`{current_user}`**")
+    if st.button("🚪 Sign Out", use_container_width=True):
+        st.session_state.logged_in_user = None
+        st.session_state.is_argust_admin = False
+        st.rerun()
 
     st.divider()
+    active_page = st.radio(
+        "Navigate",
+        [
+            "💬 AI Chat",
+            "📚 Study & Exam Prep",
+            "📰 Live Updates Hub",
+            "🧮 Scientific Calculator",
+            "🌐 World Clock",
+        ],
+    )
 
-    if active_page == "💬 AI Chat":
-        if st.button("➕ New Chat", use_container_width=True, type="primary"):
-            new_id = str(uuid.uuid4())
-            st.session_state.chats[new_id] = {"title": "New Chat", "messages": list()}
-            st.session_state.current_chat_id = new_id
-            save_chats(st.session_state.chats)
+    st.divider()
+    st.subheader("📓 My Chat Notebook")
+    st.session_state.active_sheet = st.selectbox(
+        "Select Chat Sheet",
+        sheet_names,
+        index=sheet_names.index(st.session_state.active_sheet),
+    )
+
+    c_new, c_del = st.columns(2)
+    if c_new.button("➕ New Sheet", use_container_width=True):
+        new_sheet_name = f"Sheet {len(sheet_names) + 1}"
+        user_notebook[new_sheet_name] = [
+            {
+                "role": "assistant",
+                "content": f"New private sheet opened for **{current_user}**. How can I help?",
+            }
+        ]
+        save_user_notebook(current_user, user_notebook)
+        st.session_state.active_sheet = new_sheet_name
+        st.rerun()
+
+    if c_del.button("🗑️ Delete Sheet", use_container_width=True):
+        if len(sheet_names) > 1:
+            del user_notebook[st.session_state.active_sheet]
+            save_user_notebook(current_user, user_notebook)
+            st.session_state.active_sheet = list(user_notebook.keys())[0]
             st.rerun()
+        else:
+            st.warning("You must keep at least 1 sheet in your notebook.")
 
-        use_web_search = st.toggle("🔍 Free Live Web Search", value=True)
-        mode = st.selectbox(
-            "Assistant Mode",
-            ["Balanced", "Expert Coder & Bug Checker", "Concise & Direct"],
-        )
+    st.divider()
+    st.subheader("⚙️ Assistant Settings")
+    use_web_search = st.toggle("🌐 Free Live Web Search", value=True)
+    response_style = st.selectbox(
+        "Assistant Mode",
+        ["Balanced", "Concise & Direct", "Expert Coder & Bug Checker"],
+    )
 
-        st.divider()
-        st.subheader("Recent Chats")
-        chat_ids = list(reversed(list(st.session_state.chats.keys())))
-        for cid in chat_ids:
-            chat_data = st.session_state.chats[cid]
-            if len(chat_data["messages"]) == 0 and cid != st.session_state.current_chat_id:
-                continue
-
-            col1, col2 = st.columns([0.82, 0.18])
-            is_active = cid == st.session_state.current_chat_id
-            with col1:
-                if st.button(
-                    f"💬 {chat_data['title']}",
-                    key=f"select_{cid}",
-                    use_container_width=True,
-                    type="secondary" if not is_active else "primary",
-                ):
-                    st.session_state.current_chat_id = cid
-                    st.rerun()
-            with col2:
-                if st.button("🗑️", key=f"del_{cid}", help="Delete chat"):
-                    del st.session_state.chats[cid]
-                    if len(st.session_state.chats) == 0:
-                        fresh_id = str(uuid.uuid4())
-                        st.session_state.chats[fresh_id] = {"title": "New Chat", "messages": list()}
-                        st.session_state.current_chat_id = fresh_id
-                    elif cid == st.session_state.current_chat_id:
-                        st.session_state.current_chat_id = list(st.session_state.chats.keys())[-1]
-                    save_chats(st.session_state.chats)
-                    st.rerun()
-
-    with st.expander("🔑 Developer API Keys", expanded=False):
-        key_label = st.text_input("App / User Name", placeholder="e.g., My Website")
-        if st.button("Generate API Key", use_container_width=True):
-            if key_label.strip():
-                new_key = issue_new_api_key(key_label.strip())
-                st.success("Copy now (shown once):")
-                st.code(new_key)
-            else:
-                st.warning("Enter a name first.")
-
-        stored_keys = load_keys()
-        for k_hash, info in list(stored_keys.items()):
-            c1, c2 = st.columns([0.8, 0.2])
-            c1.caption(f"**{info['label']}**\n`{info['prefix']}`")
-            if c2.button("🗑️", key=f"key_{k_hash}"):
-                revoke_api_key(k_hash)
+    with st.expander("🧠 Teach Argust (Custom Memory)"):
+        t_trig = st.text_input("Trigger Phrase", placeholder="e.g., my school")
+        t_ans = st.text_area("Custom Reply", placeholder="e.g., University of Lagos")
+        if st.button("💾 Save Memory", use_container_width=True):
+            if t_trig.strip() and t_ans.strip():
+                teach_argust(t_trig, t_ans)
+                st.success("Saved to permanent memory!")
                 st.rerun()
 
-    st.divider()
-    st.markdown(f"**Creator:** {CREATOR_NAME}  \n**Status:** 🟢 Light Mode Active")
+        mem_items = load_custom_memory()
+        for m_key in list(mem_items.keys()):
+            mc1, mc2 = st.columns([4, 1])
+            mc1.caption(f"**{m_key}**: {mem_items[m_key][:40]}...")
+            if mc2.button("🗑️", key=f"delmem_{m_key}"):
+                delete_custom_memory(m_key)
+                st.rerun()
 
+    with st.expander("🔑 Developer API Keys"):
+        st.caption("Create a personal API key with a custom request limit.")
+        new_label = st.text_input("Key Name", placeholder="e.g., My Portfolio Bot", key="user_key_lbl")
+        limit_choice = st.selectbox(
+            "Request Limit (Groq-style Quota)",
+            format_func=lambda x: "Unlimited Requests" if x == 0 else f"Max {x} Requests",
+        )
+        if st.button("➕ Create My API Key", use_container_width=True):
+            if new_label.strip():
+                fresh_key = issue_new_api_key(
+                    new_label.strip(),
+                    owner=current_user,
+                    max_requests=limit_choice,
+                )
+                st.success("Save this key now — it will never be shown again:")
+                st.code(fresh_key, language="text")
+            else:
+                st.warning("Enter a Key Name first.")
+
+        all_keys = load_keys()
+        my_keys = {h: m for h, m in all_keys.items() if m.get("owner") == current_user}
+        if my_keys:
+            st.markdown("**Your Active Keys:**")
+            for k_hash, meta in list(my_keys.items()):
+                lim = meta.get("max_requests", 0)
+                used = meta.get("used_requests", 0)
+                quota_txt = f"{used}/{lim}" if lim > 0 else f"{used}/∞"
+                c1, c2 = st.columns([4, 1])
+                c1.markdown(f"**{meta.get('label')}** (`{quota_txt}`)\n`{meta.get('prefix')}`")
+                if c2.button("🗑️", key=f"myrev_{k_hash}", help="Revoke your key"):
+                    revoke_api_key(k_hash)
+                    st.rerun()
+
+        st.divider()
+        st.markdown("**🛡️ Admin Control Panel (Owner Only)**")
+        try:
+            admin_pin = str(st.secrets.get("ARGUST_ADMIN_PIN", os.getenv("ARGUST_ADMIN_PIN", "0909")))
+        except Exception:
+            admin_pin = os.getenv("ARGUST_ADMIN_PIN", "0909")
+
+        if "is_argust_admin" not in st.session_state:
+            st.session_state.is_argust_admin = False
+
+        if not st.session_state.is_argust_admin:
+            pin_try = st.text_input("Enter Admin PIN", type="password", key="admin_pin_box")
+            if st.button("🔓 Unlock Admin Panel", use_container_width=True):
+                if pin_try == admin_pin:
+                    st.session_state.is_argust_admin = True
+                    st.rerun()
+                else:
+                    st.error("Invalid Admin PIN.")
+        else:
+            if st.button("🔒 Lock Admin Panel", use_container_width=True):
+                st.session_state.is_argust_admin = False
+                st.rerun()
+
+            users_db = load_users()
+            st.markdown(f"**Registered Users ({len(users_db)}):**")
+            for uname, udata in users_db.items():
+                st.caption(
+                    f"• **{uname}** (Joined: {udata.get('created', 'N/A')} | Sheets: {len(udata.get('notebook', {}))})"
+                )
+
+            st.markdown("**All Platform API Keys (Inspect & Revoke):**")
+            for k_hash, meta in list(all_keys.items()):
+                lim = meta.get("max_requests", 0)
+                used = meta.get("used_requests", 0)
+                quota_txt = f"{used}/{lim}" if lim > 0 else f"{used}/∞"
+                ca, cb = st.columns([4, 1])
+                ca.markdown(
+                    f"**{meta.get('label')}** by `{meta.get('owner', 'unknown')}` ({quota_txt})\n`{meta.get('prefix')}`"
+                )
+                if cb.button("🚫", key=f"admrev_{k_hash}", help="Revoke user key for misuse"):
+                    revoke_api_key(k_hash)
+                    st.rerun()
 
 # =========================================================
-# PAGE 1: AI CHAT
+# PAGE 1: AI CHAT (PRIVATE USER NOTEBOOK SHEET)
 # =========================================================
 if active_page == "💬 AI Chat":
-    current_chat = st.session_state.chats[st.session_state.current_chat_id]
-    avatar_img = "argust_icon.png" if os.path.exists("argust_icon.png") else None
+    st.title(f"💬 Argust AI — {st.session_state.active_sheet}")
+    current_messages = user_notebook[st.session_state.active_sheet]
 
-    st.title("Argust AI")
-    st.caption(f"Created by {CREATOR_NAME} • {mode} • {'Web Search ON' if use_web_search else 'Search OFF'}")
-
-    for message in current_chat["messages"]:
-        icon = avatar_img if message["role"] == "assistant" else None
-        with st.chat_message(message["role"], avatar=icon):
-            st.markdown(message["content"])
+    for msg in current_messages:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
 
     if prompt := st.chat_input("Ask Argust anything..."):
-        if len(current_chat["messages"]) == 0:
-            current_chat["title"] = prompt[:28] + ("..." if len(prompt) > 28 else "")
-
-        current_chat["messages"].append({"role": "user", "content": prompt})
-        save_chats(st.session_state.chats)
-
+        current_messages.append({"role": "user", "content": prompt})
+        save_user_notebook(current_user, user_notebook)
         with st.chat_message("user"):
             st.markdown(prompt)
 
-        with st.chat_message("assistant", avatar=avatar_img):
-            with st.spinner("Searching & processing..."):
-                reply = generate_light_response(prompt, style=mode, use_search=use_web_search)
+        with st.chat_message("assistant"):
+            with st.spinner("Thinking..."):
+                reply = generate_light_response(
+                    prompt,
+                    style=response_style,
+                    use_search=use_web_search,
+                    history=current_messages[:-1],
+                )
                 st.markdown(reply)
-                current_chat["messages"].append({"role": "assistant", "content": reply})
-                save_chats(st.session_state.chats)
-                st.rerun()
 
+        current_messages.append({"role": "assistant", "content": reply})
+        save_user_notebook(current_user, user_notebook)
 
 # =========================================================
 # PAGE 2: LIVE UPDATES HUB
