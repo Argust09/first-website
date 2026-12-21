@@ -77,31 +77,31 @@ if not st.session_state.logged_in_user:
 
         auth_tab1, auth_tab2 = st.tabs(["🔐 Sign In", "✨ Create Account"])
 
-        with auth_tab1:
-         with st.form("login_form"):
-             l_user = st.text_input("Username")
-             l_pass = st.text_input("PIN or Password", type="password")
-             if st.form_submit_button("🚀 Enter Argust AI", type="primary", use_container_width=True):
-                 ok, res, token = authenticate_user(l_user, l_pass, client_ip, client_device)
-                 if ok:
-                     st.session_state.logged_in_user = res
-                     st.session_state.device_token = token
-                     st.rerun()
-                 else:
-                     st.error(res)
+    with auth_tab1:
+     with st.form("login_form"):
+                l_user = st.text_input("Username")
+                l_pass = st.text_input("PIN or Password", type="password")
+                if st.form_submit_button("🚀 Enter Argust AI", type="primary", use_container_width=True):
+                    ok, res, token = authenticate_user(l_user, l_pass, client_ip, client_device)
+                    if ok:
+                        st.session_state.logged_in_user = res
+                        st.session_state.device_token = token
+                    else:
+                        st.error(res)
 
-         with auth_tab2:
-          with st.form("signup_form"):
-             s_user = st.text_input("Choose a Username", placeholder="e.g., tunde_01")
-             s_pass = st.text_input("Create a PIN or Password (min 4 chars)", type="password")
-             if st.form_submit_button("📓 Create My Private Notebook", type="primary", use_container_width=True):
-                 ok, res, token = register_user(s_user, s_pass, client_ip, client_device)
-                 if ok:
-                     st.session_state.logged_in_user = res
-                     st.session_state.device_token = token
-                     st.rerun()
-                 else:
-                     st.error(res)
+     with auth_tab2:
+            with st.form("signup_form"):
+                s_user = st.text_input("Choose a Username", placeholder="e.g., tunde_01")
+                s_pass = st.text_input("Create a PIN or Password (min 4 chars)", type="password")
+                if st.form_submit_button("📓 Create My Private Notebook", type="primary", use_container_width=True):
+                    ok, res, token = register_user(s_user, s_pass, client_ip, client_device)
+                    if ok:
+                        st.session_state.logged_in_user = res
+                        st.session_state.device_token = token
+                    else:
+                        st.error(res)
+
+    st.stop()
 
 current_user = st.session_state.logged_in_user
 if st.session_state.get("device_token"):
