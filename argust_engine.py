@@ -1,37 +1,23 @@
 import ast
-import math
-from datetime import datetime
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
+from datetime import datetime
 from zoneinfo import ZoneInfo
+
 from ddgs import DDGS
 from fastapi import Depends, FastAPI, HTTPException, Security
-from fastapi.responses import FileResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, Response
 from fastapi.security import APIKeyHeader
 from openai import OpenAI
 from pydantic import BaseModel
 
 CREATOR_NAME = "Ogungbesan Temidayo"
 CREATOR_NICKNAME = "Argust09"
-KEYS_FILE = "argust_api_keys.json"
-MEMORY_FILE = "argust_memory.json"
-
-# Paste your free Groq API key here (stays hidden on your server; users only use argust_sk_ keys)
-BACKEND_LLM_KEY = os.getenv("GROQ_API_KEY", "")
-if not BACKEND_LLM_KEY:
-  try:
-    import streamlit as st
-
-    BACKEND_LLM_KEY = st.secrets.get("GROQ_API_KEY", "")
-  except Exception:
-    pass
-BACKEND_LLM_URL = "https://api." + "groq.com" + "/openai/v1"
-BACKEND_MODEL = "llama-3.1-8b-instant"
-
 KEYS_FILE = "argust_api_keys.json"
 MEMORY_FILE = "argust_memory.json"
 USERS_FILE = "argust_users.json"
@@ -167,7 +153,6 @@ def log_user_activity(username: str, query_text: str, ip_addr: str = "Unknown"):
             "ip": ip_addr,
             "query": query_text[:200],
         })
-        # Keep the last 50 queries per user
         users[username]["activity_log"] = logs[-50:]
         users[username]["last_ip"] = ip_addr
         save_users(users)
@@ -188,7 +173,8 @@ def save_user_notebook(username: str, notebook_dict: dict):
     if username in users:
         users[username]["notebook"] = notebook_dict
         save_users(users)
-        # ==========================================
+
+# ==========================================
 # 2. API KEY ISSUER, RATE LIMITER & ADMIN REVOKER
 # ==========================================
 def load_keys() -> dict:
@@ -258,6 +244,7 @@ if not os.path.exists(KEYS_FILE):
     master_key = issue_new_api_key("Argust Master Internal Key", owner="admin", max_requests=0)
     with open("argust_master.key", "w", encoding="utf-8") as f:
         f.write(master_key)
+
 # ==========================================
 # 2b. CUSTOM MEMORY ("REMEMBER THAT...")
 # ==========================================

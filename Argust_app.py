@@ -1,20 +1,15 @@
-from datetime import datetime
-import json
-import math
-import os
-import uuid
-from zoneinfo import ZoneInfo
-import streamlit as st
 import ast
 import math
+import os
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import streamlit as st
 from argust_engine import (
     CREATOR_NAME,
     CREATOR_NICKNAME,
     authenticate_user,
     clear_device_session,
-    log_user_activity, 
-    set_user_ban_status,
-    verify_device_session,
     delete_custom_memory,
     extract_document_text,
     generate_exam_quiz,
@@ -26,18 +21,19 @@ from argust_engine import (
     load_custom_memory,
     load_keys,
     load_users,
+    log_user_activity,
     register_user,
     revoke_api_key,
     save_user_notebook,
+    set_user_ban_status,
     teach_argust,
     verify_exam_answers_online,
- )
-
-HISTORY_FILE = "argust_chats.json"
+)
 
 # 1. Page Configuration
 icon_path = "argust_icon.png" if os.path.exists("argust_icon.png") else "🤖"
 st.set_page_config(page_title="Argust AI Super-App", page_icon=icon_path, layout="centered")
+
 # Capture visitor IP address and browser/device info from request headers
 try:
     headers = st.context.headers
@@ -56,7 +52,7 @@ if st.session_state.logged_in_user:
     all_u = load_users()
     if all_u.get(st.session_state.logged_in_user, {}).get("banned", False):
         st.session_state.logged_in_user = None
-     
+
 if not st.session_state.logged_in_user:
     col_left, col_mid, col_right = st.columns([1, 2, 1])
     with col_mid:
@@ -105,7 +101,6 @@ current_user = st.session_state.logged_in_user
 
 if os.path.exists("argust_icon.png"):
     st.logo("argust_icon.png")
-
 # 2. Private User Notebook Helpers ("Textbook & Sheets")
 user_notebook = get_user_notebook(current_user)
 if not user_notebook:
@@ -130,7 +125,6 @@ if "admin_view" not in st.session_state:
 
 with st.sidebar:
     # Top-left Argust AI Logo + Secret Developer Portal Trigger
-
     logo_col, title_col = st.columns([1, 2.5])
     with logo_col:
         if os.path.exists("argust_icon.png"):
@@ -143,11 +137,11 @@ with st.sidebar:
     st.caption("All-in-One Intelligent Super-App")
     st.markdown(f"👤 Signed in as **`{current_user}`**")
     if st.button("🚪 Sign Out", use_container_width=True):
-         clear_device_session(current_user, st.query_params.get("session", ""))
-    st.session_state.logged_in_user = None
-    st.session_state.device_token = ""
-    st.session_state.is_argust_admin = False
-    st.rerun()
+        clear_device_session(current_user, st.session_state.get("device_token", ""))
+        st.session_state.logged_in_user = None
+        st.session_state.device_token = ""
+        st.session_state.is_argust_admin = False
+        st.rerun()
 
     st.divider()
     active_page = st.radio(
@@ -220,12 +214,12 @@ with st.sidebar:
         st.caption("Create a personal API key with a custom request limit.")
         new_label = st.text_input("Key Name", placeholder="e.g., My Portfolio Bot", key="user_key_lbl")
         limit_choice = st.selectbox(
-    "Request Limit (Groq-style Quota)",
-    (0, 10, 50, 100, 500, 1000),
-    format_func=lambda x: (
-        "Unlimited Requests" if x == 0 else f"Max {x} Requests"
-    ),
-)
+            "Request Limit (Groq-style Quota)",
+            (0, 10, 50, 100, 500, 1000),
+            format_func=lambda x: (
+                "Unlimited Requests" if x == 0 else f"Max {x} Requests"
+            ),
+        )
         if st.button("➕ Create My API Key", use_container_width=True):
             if new_label.strip():
                 fresh_key = issue_new_api_key(
@@ -551,7 +545,6 @@ elif active_page == "🧮 Scientific Calculator":
             unit = st.selectbox("From Unit", ["Kilograms (kg)", "Pounds (lbs)", "Grams (g)"])
             kg = {"Kilograms (kg)": val, "Pounds (lbs)": val * 0.453592, "Grams (g)": val / 1000}[unit]
             st.write(f"**kg:** {kg:.4f} | **Pounds:** {kg / 0.453592:.4f} | **Grams:** {kg * 1000:.2f}")
-
 # =========================================================
 # PAGE 4: WORLD CLOCK
 # =========================================================
@@ -579,50 +572,48 @@ elif active_page == "🌐 World Clock":
                 st.subheader(city_label)
                 st.markdown(f"### {now_city.strftime('%I:%M:%S %p')}")
                 st.caption(now_city.strftime("%A, %b %d, %Y"))
+
 # =========================================================
 # PAGE 5: STUDY & EXAM PREP (PDF, WORD, POWERPOINT QUIZ)
 # =========================================================
 elif active_page == "📚 Study & Exam Prep":
-  st.title("📚 Argust Study & Exam Prep")
-  st.caption(
-      "Upload PDF, Word (.docx), PowerPoint (.pptx), or TXT notes to summarize"
-      " and take practice exams."
-  )
+    st.title("📚 Argust Study & Exam Prep")
+    st.caption(
+        "Upload PDF, Word (.docx), PowerPoint (.pptx), or TXT notes to summarize"
+        " and take practice exams."
+    )
 
-  uploaded_doc = st.file_uploader(
-      "Upload Your Study Material", type=["pdf", "docx", "pptx", "txt"]
-  )
+    uploaded_doc = st.file_uploader(
+        "Upload Your Study Material", type=["pdf", "docx", "pptx", "txt"]
+    )
 
-  if uploaded_doc is not None:
-    # Extract text once per uploaded file
-    if st.session_state.get("last_doc_name") != uploaded_doc.name:
-      with st.spinner(f"Reading {uploaded_doc.name}..."):
-        extracted = extract_document_text(uploaded_doc)
-        st.session_state.doc_text = extracted
-        st.session_state.last_doc_name = uploaded_doc.name
-        st.session_state.exam_questions = []
+    if uploaded_doc is not None:
+        if st.session_state.get("last_doc_name") != uploaded_doc.name:
+            with st.spinner(f"Reading {uploaded_doc.name}..."):
+                extracted = extract_document_text(uploaded_doc)
+                st.session_state.doc_text = extracted
+                st.session_state.last_doc_name = uploaded_doc.name
+                st.session_state.exam_questions = []
 
-    doc_text = st.session_state.get("doc_text", "")
-    if doc_text.startswith("ERROR:") or not doc_text:
-      st.error(
-          doc_text
-          or "Could not extract readable text from this file (it may be a"
-          " scanned image PDF)."
-      )
-    else:
-      st.success(
-          f"Loaded **{uploaded_doc.name}** ({len(doc_text):,} characters"
-          " extracted)"
-      )
+        doc_text = st.session_state.get("doc_text", "")
+        if doc_text.startswith("ERROR:") or not doc_text:
+            st.error(
+                doc_text
+                or "Could not extract readable text from this file (it may be a scanned image PDF)."
+            )
+        else:
+            st.success(
+                f"Loaded **{uploaded_doc.name}** ({len(doc_text):,} characters extracted)"
+            )
 
-      with st.expander("📄 Preview Extracted Notes", expanded=False):
-        st.text(doc_text[:2000] + ("..." if len(doc_text) > 2000 else ""))
+            with st.expander("📄 Preview Extracted Notes", expanded=False):
+                st.text(doc_text[:2000] + ("..." if len(doc_text) > 2000 else ""))
 
-      tab_quiz, tab_sum = st.tabs(
-          ["📝 Practice Exam Quiz", "✨ Study Summary & Q&A"]
-      )
+            tab_quiz, tab_sum = st.tabs(
+                ["📝 Practice Exam Quiz", "✨ Study Summary & Q&A"]
+            )
 
-      with tab_quiz:
+            with tab_quiz:
                 offline_quiz = st.toggle(
                     "✈️ Offline Quiz Mode (Works without internet — skips online answer cross-check)",
                     value=False
@@ -644,7 +635,6 @@ elif active_page == "📚 Study & Exam Prep":
                     else:
                         with st.spinner("Setting exam questions from your document..."):
                             ai_qs = generate_exam_quiz(doc_text, num_questions=num_q, difficulty=diff)
-                            # Automatic offline fallback if internet is disconnected
                             if not ai_qs:
                                 st.warning("No internet connection detected — switched to Offline Quiz Mode automatically.")
                                 st.session_state.quiz_was_offline = True
@@ -671,7 +661,6 @@ elif active_page == "📚 Study & Exam Prep":
 
                     if submitted:
                         if st.session_state.get("quiz_was_offline", False):
-                            # Offline mode: grade directly from notes without online verification
                             verified_questions = questions
                         else:
                             with st.spinner("🔍 Argust is double-checking every answer on the live internet before grading..."):
@@ -698,27 +687,27 @@ elif active_page == "📚 Study & Exam Prep":
                             f"🏆 Final Exam Score: {score} / {len(verified_questions)} ({percent}%)"
                         )
 
-      with tab_sum:
-        if st.button("📖 Summarize Key Exam Points", use_container_width=True):
-          with st.spinner("Summarizing key concepts..."):
-            summary = generate_light_response(
-                "Summarize the most important exam points, definitions, and"
-                f" formulas from these study notes:\n\n{doc_text[:8000]}",
-                style="Balanced",
-                use_search=False,
-            )
-            st.markdown(summary)
+            with tab_sum:
+                if st.button("📖 Summarize Key Exam Points", use_container_width=True):
+                    with st.spinner("Summarizing key concepts..."):
+                        summary = generate_light_response(
+                            "Summarize the most important exam points, definitions, and"
+                            f" formulas from these study notes:\n\n{doc_text[:8000]}",
+                            style="Balanced",
+                            use_search=False,
+                        )
+                        st.markdown(summary)
 
-        doc_question = st.text_input(
-            "Ask a specific question about this document:",
-            placeholder="e.g., Explain chapter 2 in simple terms",
-        )
-        if doc_question:
-          with st.spinner("Checking your document..."):
-            ans = generate_light_response(
-                f"Answer this question using ONLY the document text"
-                f" below.\nQuestion: {doc_question}\n\nDocument:\n{doc_text[:8000]}",
-                style="Balanced",
-                use_search=False,
-            )
-            st.markdown(ans)
+                doc_question = st.text_input(
+                    "Ask a specific question about this document:",
+                    placeholder="e.g., Explain chapter 2 in simple terms",
+                )
+                if doc_question:
+                    with st.spinner("Checking your document..."):
+                        ans = generate_light_response(
+                            f"Answer this question using ONLY the document text"
+                            f" below.\nQuestion: {doc_question}\n\nDocument:\n{doc_text[:8000]}",
+                            style="Balanced",
+                            use_search=False,
+                        )
+                        st.markdown(ans)
