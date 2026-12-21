@@ -21,6 +21,7 @@ MEMORY_FILE = "argust_memory.json"
 
 # Paste your free Groq API key here (stays hidden on your server; users only use argust_sk_ keys)
 BACKEND_LLM_KEY = os.getenv("GROQ_API_KEY", "")
+BACKEND_LLM_URL = "https://groq.com"
 BACKEND_MODEL = "llama-3.1-8b-instant"
 
 # ==========================================
