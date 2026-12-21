@@ -780,6 +780,25 @@ def serve_manifest():
     raise HTTPException(status_code=404)
 
 @api_app.get("/sw.js")
+from fastapi.responses import FileResponse, Response
+
+
+@api_app.get("/robots.txt")
+def serve_robots():
+  content = "User-agent: *\nAllow: /\nSitemap: https://onrender.com"
+  return Response(content=content, media_type="text/plain")
+
+
+@api_app.get("/sitemap.xml")
+def serve_sitemap():
+  xml_content = """<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://sitemaps.org">
+  <url>
+    <loc>https://onrender.com</loc>
+    <priority>1.0</priority>
+  </url>
+</urlset>"""
+  return Response(content=xml_content, media_type="application/xml")
 def serve_service_worker():
     if os.path.exists("sw.js"):
         return FileResponse("sw.js", media_type="application/javascript")
