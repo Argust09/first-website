@@ -29,7 +29,7 @@ if not BACKEND_LLM_KEY:
     BACKEND_LLM_KEY = st.secrets.get("GROQ_API_KEY", "")
   except Exception:
     pass
-BACKEND_LLM_URL = "https://api." + "https://groq.com" + "/openai/v1"
+BACKEND_LLM_URL = "https://api." + "groq.com" + "/openai/v1"
 BACKEND_MODEL = "llama-3.1-8b-instant"
 
 # ==========================================
