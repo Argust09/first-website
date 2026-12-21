@@ -1,2 +1,274 @@
-<h1>Hello, World!</h1>
-<p>This is my very first website.</p>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Argust AI — Next-Gen Intelligent Assistant by Ogungbesan Temidayo (Argust09)</title>
+  <meta name="description" content="Experience Argust AI — a fast, independent, and intelligent AI assistant created by Ogungbesan Temidayo (Argust09) with live web search, code debugging, and custom API access." />
+  <meta name="author" content="Ogungbesan Temidayo" />
+  <link rel="icon" type="image/png" href="argust_icon.png" />
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#030305" />
+<style>
+ :root {
+      --bg-black: #030305;
+      --card-bg: rgba(14, 15, 22, 0.78);
+      --neon-blue: #00d2ff;
+      --neon-red: #ff1e56;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      scroll-behavior: smooth;
+    }
+    body {
+      background-color: var(--bg-black);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      position: relative;
+      line-height: 1.6;
+    }
+    .glow-orb-red {
+      position: fixed;
+      top: -120px;
+      left: -100px;
+      width: 480px;
+      height: 480px;
+      background: radial-gradient(circle, rgba(255, 30, 86, 0.24) 0%, rgba(255, 30, 86, 0) 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .glow-orb-blue {
+      position: fixed;
+      top: 180px;
+      right: -120px;
+      width: 520px;
+      height: 520px;
+      background: radial-gradient(circle, rgba(0, 210, 255, 0.22) 0%, rgba(0, 210, 255, 0) 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      background-image: 
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+    header {
+      position: relative;
+      z-index: 2;
+      max-width: 1140px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.4rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border-subtle);
+      backdrop-filter: blur(12px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: var(--text-main);
+      font-weight: 800;
+      font-size: 1.4rem;
+    }
+    .brand img {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      box-shadow: -3px 0 14px rgba(255, 30, 86, 0.45), 3px 0 14px rgba(0, 210, 255, 0.45);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+    }
+    .nav-links a.text-link {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.95rem;
+    }
+    .nav-btn {
+      background: linear-gradient(135deg, rgba(255, 30, 86, 0.18), rgba(0, 210, 255, 0.18));
+      color: #ffffff;
+      border: 1px solid rgba(0, 210, 255, 0.45);
+      padding: 0.55rem 1.25rem;
+      border-radius: 10px;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    main {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      max-width: 1140px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 4rem 1.5rem 5rem;
+      text-align: center;
+    }
+    .hero-logo {
+      width: 108px;
+      height: 108px;
+      border-radius: 24px;
+      margin-bottom: 1.5rem;
+      box-shadow: -5px 0 24px rgba(255, 30, 86, 0.45), 5px 0 24px rgba(0, 210, 255, 0.45);
+    }
+    .pill-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 30, 86, 0.4);
+      padding: 0.4rem 1rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 1.4rem;
+    }
+    h1 {
+      font-size: clamp(2.4rem, 5.5vw, 4.1rem);
+      font-weight: 900;
+      line-height: 1.1;
+      margin-bottom: 1.25rem;
+    }
+    .gradient-text {
+      background: linear-gradient(90deg, var(--neon-red) 0%, #c084fc 48%, var(--neon-blue) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .subtitle {
+      max-width: 650px;
+      margin: 0 auto 2.4rem;
+      color: var(--text-muted);
+      font-size: 1.15rem;
+    }
+    .cta-group {
+      display: flex;
+      gap: 1.1rem;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 4rem;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--neon-red) 0%, #8b2cf5 50%, var(--neon-blue) 100%);
+      color: #ffffff;
+      padding: 1rem 2.4rem;
+      border-radius: 12px;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.04);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 1rem 2rem;
+      border-radius: 12px;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+      gap: 1.5rem;
+      text-align: left;
+    }
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 1.8rem;
+      backdrop-filter: blur(12px);
+    }
+    .card-icon { font-size: 1.85rem; margin-bottom: 0.9rem; }
+    .card h3 { font-size: 1.15rem; margin-bottom: 0.55rem; }
+    .card p { color: var(--text-muted); font-size: 0.94rem; }
+    footer {
+      position: relative;
+      z-index: 2;
+      border-top: 1px solid var(--border-subtle);
+      padding: 2rem 1.5rem;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="glow-orb-red"></div>
+  <div class="glow-orb-blue"></div>
+  <div class="grid-bg"></div>
+
+  <header>
+    <a href="#" class="brand">
+      <img src="argust_icon.png" alt="Argust Logo" onerror="this.style.display='none'" />
+      <span>Argust AI</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#features" class="text-link">Capabilities</a>
+      <a href="http://localhost:8501" class="nav-btn">Launch App →</a>
+    </nav>
+  </header>
+
+  <main>
+    <img src="argust_icon.png" alt="Argust AI" class="hero-logo" onerror="this.style.display='none'" />
+    <div>
+      <span class="pill-badge">Engineered by Ogungbesan Temidayo (Argust09)</span>
+    </div>
+    <h1>Intelligence Redefined.<br /><span class="gradient-text">Meet Argust AI.</span></h1>
+    <p class="subtitle">
+      A blazing-fast, independent AI assistant built for instant reasoning, real-time web research, code bug auditing, live news updates, and developer API access.
+    </p>
+    <div class="cta-group">
+      <a href="http://localhost:8501" class="btn-primary">🚀 Launch Argust AI</a>
+      <a href="#features" class="btn-secondary">Explore Features</a>
+    </div>
+
+    <section id="features" class="features">
+      <div class="card">
+        <div class="card-icon">🔍</div>
+        <h3>Live Web & News Hub</h3>
+        <p>Searches the live internet and streams real-time updates across World News, Football, Anime, Movies, and Fashion.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🛡️</div>
+        <h3>Code & Bug Auditor</h3>
+        <p>Inspects websites and scripts to detect syntax errors, logic bugs, and security flaws in seconds.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🔑</div>
+        <h3>Custom Developer API</h3>
+        <p>Generate secure <code>argust_sk_</code> API keys to connect Argust's intelligence directly to your own apps.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🧮</div>
+        <h3>Scientific Tools & Clock</h3>
+        <p>Built-in scientific math calculator, quadratic solver, unit converter, and live global world clock.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Designed & Built from Scratch by <strong>Ogungbesan Temidayo (Argust09)</strong> • © 2026 Argust AI
+  </footer>
+</body>
+</html>

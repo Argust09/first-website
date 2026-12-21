@@ -1,0 +1,7 @@
+.env
+argust_master.key
+argust_api_keys.json
+argust_chats.json
+models/
+__pycache__/
+*.pyc

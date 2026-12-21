@@ -1,0 +1,21 @@
+{
+  "name": "Argust AI Super-App",
+  "short_name": "Argust AI",
+  "description": "Independent AI assistant with offline tools, calculator, world clock, and study quizzes.",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#030305",
+  "theme_color": "#00d2ff",
+  "icons": [
+    {
+      "src": "argust_icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "argust_icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

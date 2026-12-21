@@ -1,0 +1,10 @@
+streamlit
+fastapi
+uvicorn
+openai
+ddgs
+pydantic
+tzdata
+pypdf
+python-docx
+python-pptx
