@@ -22,7 +22,14 @@ MEMORY_FILE = "argust_memory.json"
 
 # Paste your free Groq API key here (stays hidden on your server; users only use argust_sk_ keys)
 BACKEND_LLM_KEY = os.getenv("GROQ_API_KEY", "")
-BACKEND_LLM_URL = "https://" + "https://groq.com" + "/openai/v1"
+if not BACKEND_LLM_KEY:
+  try:
+    import streamlit as st
+
+    BACKEND_LLM_KEY = st.secrets.get("GROQ_API_KEY", "")
+  except Exception:
+    pass
+BACKEND_LLM_URL = "https://api." + "https://groq.com" + "/openai/v1"
 BACKEND_MODEL = "llama-3.1-8b-instant"
 
 # ==========================================
