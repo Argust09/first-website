@@ -793,20 +793,20 @@ def serve_google_verification():
 
 @api_app.get("/robots.txt")
 def serve_robots():
-  content = (
-      "User-agent: *\nAllow: /\nSitemap:"
-      " https://argust-ai.onrender.com/"
-  )
-  return Response(content=content, media_type="text/plain")
-
+    sitemap_url = "https://argust-ai.onrender.com/" + "sitemap.xml"
+    content = f"User-agent: *\nAllow: /\nSitemap: {sitemap_url}\n"
+    return Response(content=content, media_type="text/plain")
 
 @api_app.get("/sitemap.xml")
 def serve_sitemap():
-  xml_content = """<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://sitemaps.org">
-  <url>
-    <loc>https://argust-ai.onrender.com/</loc>
-    <priority>1.0</priority>
-  </url>
-</urlset>"""
-  return Response(content=xml_content, media_type="application/xml")
+    ns = "http://www." + "sitemaps.org" + "/schemas/sitemap/0.9"
+    xml_content = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<urlset xmlns="{ns}">\n'
+        '  <url>\n'
+        '    <loc>https://argust-ai.onrender.com/</loc>\n'
+        '    <priority>1.0</priority>\n'
+        '  </url>\n'
+        '</urlset>'
+    )
+    return Response(content=xml_content, media_type="application/xml")
