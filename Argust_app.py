@@ -86,6 +86,7 @@ if not st.session_state.logged_in_user:
                     if ok:
                         st.session_state.logged_in_user = res
                         st.session_state.device_token = token
+                        st.rerun()
                     else:
                         st.error(res)
 
@@ -98,6 +99,7 @@ if not st.session_state.logged_in_user:
                     if ok:
                         st.session_state.logged_in_user = res
                         st.session_state.device_token = token
+                        st.rerun()
                     else:
                         st.error(res)
 
