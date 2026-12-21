@@ -112,6 +112,17 @@ if os.path.exists("argust_icon.png"):
 
 # 2. Private User Notebook Helpers ("Textbook & Sheets")
 user_notebook = get_user_notebook(current_user)
+if not user_notebook:
+    user_notebook = {
+        "Sheet 1 — Welcome": [
+            {
+                "role": "assistant",
+                "content": f"Welcome back to your private Argust Notebook, **{current_user}**! 📓"
+            }
+        ]
+    }
+    save_user_notebook(current_user, user_notebook)
+
 sheet_names = list(user_notebook.keys())
 
 if "active_sheet" not in st.session_state or st.session_state.active_sheet not in sheet_names:
