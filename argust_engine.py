@@ -916,3 +916,59 @@ def serve_sitemap():
         '</urlset>'
     )
     return Response(content=xml_content, media_type="application/xml")
+@api_app.get("/search")
+def serve_search_page():
+    if os.path.exists("search.html"):
+        return FileResponse("search.html")
+    raise HTTPException(status_code=404, detail="search.html not found")
+
+@api_app.get("/v1/search")
+def argust_web_search(q: str, category: str = "all"):
+    """Google-style web search + Argust AI Overview powered by your existing engine."""
+    clean_q = q.strip()
+    if not clean_q:
+        return {"query": "", "ai_overview": "", "results": []}
+
+    raw_results = []
+    try:
+        if category == "news":
+            raw_results = list(DDGS().news(clean_q, max_results=8))
+        else:
+            raw_results = list(DDGS().text(clean_q, max_results=8))
+    except Exception:
+        raw_results = []
+
+    formatted_results = []
+    context_snippets = []
+    for r in raw_results:
+        title = r.get("title", "Untitled")
+        url = r.get("href") or r.get("url") or "#"
+        snippet = r.get("body") or r.get("excerpt") or ""
+        formatted_results.append({"title": title, "url": url, "snippet": snippet})
+        context_snippets.append(f"- {title} ({url}): {snippet}")
+
+    ai_overview = ""
+    if context_snippets and BACKEND_LLM_KEY:
+        overview_prompt = (
+            f"You are Argust Search, an AI search engine created by {CREATOR_NAME}"
+            f" ({CREATOR_NICKNAME}).\nSummarize the most accurate, helpful answer"
+            f" to the search query '{clean_q}' using ONLY the live web results"
+            " below. Keep it clear, concise (3-5 sentences), and use bullet points"
+            " if helpful.\n\nWEB RESULTS:\n"
+            + "\n".join(context_snippets[:5])
+        )
+        ai_overview = generate_light_response(
+            overview_prompt, style="Concise & Direct", use_search=False
+        )
+
+    return {
+        "query": clean_q,
+        "ai_overview": ai_overview,
+        "results": formatted_results,
+    }
+@api_app.post("/v1/chat")
+def external_chat(
+    req: ExternalChatRequest, api_key: str = Depends(check_header)
+):
+    reply = generate_light_response(req.prompt, req.style, req.use_search)
+    return {"model": "argust-v2", "reply": reply}

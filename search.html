@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Argust Search — AI-Powered Web Search</title>
+  <link rel="icon" type="image/png" href="argust_icon.png" />
+  <style>
+    :root {
+      --bg: #050508;
+      --card: #10121b;
+      --blue: #00d2ff;
+      --red: #ff1e56;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.5rem; border-bottom: 1px solid var(--border); }
+    header a { color: var(--muted); text-decoration: none; font-size: 0.92rem; margin-left: 1.2rem; }
+    header a:hover { color: var(--blue); }
+    .hero { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem 1rem; transition: all 0.3s ease; }
+    .hero.compact { flex: 0; padding: 1.5rem 1rem 1rem; border-bottom: 1px solid var(--border); }
+    .logo-row { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 1.4rem; }
+    .logo-row img { width: 54px; height: 54px; border-radius: 14px; }
+    .logo-title { font-size: 2.3rem; font-weight: 900; background: linear-gradient(90deg, var(--red), #c084fc, var(--blue)); -webkit-background-clip: text;background-clip: text; -webkit-text-fill-color: transparent; }
+    .search-box { display: flex; width: 100%; max-width: 650px; background: var(--card); border: 1px solid var(--border); border-radius: 999px; padding: 0.45rem 0.6rem 0.45rem 1.3rem; box-shadow: 0 8px 30px rgba(0, 210, 255, 0.08); }
+    .search-box input { flex: 1; background: transparent; border: none; color: var(--text); font-size: 1.05rem; outline: none; }
+    .search-box button { background: linear-gradient(135deg, var(--red), var(--blue)); border: none; color: #fff; font-weight: 700; padding: 0.65rem 1.4rem; border-radius: 999px; cursor: pointer; }
+    .tabs { display: flex; gap: 1rem; margin-top: 1rem; }
+    .tab-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; font-weight: 600; padding: 0.3rem 0.6rem; border-bottom: 2px solid transparent; }
+    .tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); }
+    .results-container { max-width: 760px; width: 100%; margin: 1.5rem auto; padding: 0 1rem 3rem; display: none; }
+    .ai-box { background: linear-gradient(145deg, rgba(255,30,86,0.08), rgba(0,210,255,0.08)); border: 1px solid rgba(0,210,255,0.35); border-radius: 16px; padding: 1.3rem; margin-bottom: 1.8rem; line-height: 1.6; }
+    .ai-badge { font-size: 0.82rem; font-weight: 700; color: var(--blue); margin-bottom: 0.5rem; display: block; }
+    .result-item { margin-bottom: 1.5rem; }
+    .result-url { font-size: 0.82rem; color: var(--muted); word-break: break-all; }
+    .result-title { display: inline-block; font-size: 1.18rem; font-weight: 600; color: #60a5fa; text-decoration: none; margin: 0.2rem 0; }
+    .result-title:hover { text-decoration: underline; }
+    .result-snippet { color: #cbd5e1; font-size: 0.94rem; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>Argust Search</strong></div>
+    <nav>
+      <a href="/">Home</a>
+      <a href="https://argust-ai-argust09.streamlit.app">💬 Open Argust Chat & Study App</a>
+    </nav>
+  </header>
+
+  <div class="hero" id="hero">
+    <div class="logo-row">
+      <img src="argust_icon.png" alt="Argust" onerror="this.style.display='none'" />
+      <span class="logo-title">Argust Search</span>
+    </div>
+    <form class="search-box" onsubmit="runSearch(event)">
+      <input type="text" id="queryInput" placeholder="Search the web or ask Argust anything..." required />
+      <button type="submit">🔍 Search</button>
+    </form>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="setCategory('all', this)">🌐 All</button>
+      <button class="tab-btn" onclick="setCategory('news', this)">📰 News</button>
+    </div>
+  </div>
+
+  <main class="results-container" id="resultsArea">
+    <div class="ai-box" id="aiBox">
+      <span class="ai-badge">✨ Argust AI Overview</span>
+      <div id="aiText">Searching and summarizing the web...</div>
+    </div>
+    <div id="linksList"></div>
+  </main>
+
+  <script>
+    let currentCategory = "all";
+
+    function setCategory(cat, btn) {
+      currentCategory = cat;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      if (document.getElementById("queryInput").value.trim()) {
+        runSearch();
+      }
+    }
+
+    async function runSearch(e) {
+      if (e) e.preventDefault();
+      const q = document.getElementById("queryInput").value.trim();
+      if (!q) return;
+
+      document.getElementById("hero").classList.add("compact");
+      document.getElementById("resultsArea").style.display = "block";
+      document.getElementById("aiText").innerText = "✨ Argust is scanning the web and writing an overview...";
+      document.getElementById("linksList").innerHTML = "";
+
+      try {
+        const res = await fetch(`/v1/search?q=${encodeURIComponent(q)}&category=${currentCategory}`);
+        const data = await res.json();
+
+        document.getElementById("aiText").innerText = data.ai_overview || "No AI summary available for this query.";
+
+        const list = document.getElementById("linksList");
+        if (!data.results || data.results.length === 0) {
+          list.innerHTML = "<p style='color:#94a3b8'>No web results found. Try different keywords.</p>";
+          return;
+        }
+
+        data.results.forEach(item => {
+          const div = document.createElement("div");
+          div.className = "result-item";
+          div.innerHTML = `
+            <div class="result-url">${item.url}</div>
+            <a class="result-title" href="${item.url}" target="_blank" rel="noopener">${item.title}</a>
+            <div class="result-snippet">${item.snippet}</div>
+          `;
+          list.appendChild(div);
+        });
+      } catch (err) {
+        document.getElementById("aiText").innerText = "Error connecting to Argust Search server.";
+      }
+    }
+  </script>
+</body>
+</html>
