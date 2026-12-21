@@ -57,8 +57,6 @@ if not st.session_state.logged_in_user and url_token:
     restored_user = verify_device_session(url_token)
     if restored_user:
         st.session_state.logged_in_user = restored_user
-    else:
-        st.query_params.clear()
 
 # Double-check user hasn't been banned mid-session
 if st.session_state.logged_in_user:
