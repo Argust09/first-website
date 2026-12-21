@@ -9,7 +9,7 @@ import secrets
 from zoneinfo import ZoneInfo
 from ddgs import DDGS
 from fastapi import Depends, FastAPI, HTTPException, Security
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import APIKeyHeader
 from openai import OpenAI
@@ -795,7 +795,7 @@ def serve_google_verification():
 def serve_robots():
   content = (
       "User-agent: *\nAllow: /\nSitemap:"
-      " https://onrender.com"
+      " https://argust-ai.onrender.com/"
   )
   return Response(content=content, media_type="text/plain")
 
@@ -805,7 +805,7 @@ def serve_sitemap():
   xml_content = """<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://sitemaps.org">
   <url>
-    <loc>https://onrender.com</loc>
+    <loc>https://argust-ai.onrender.com/</loc>
     <priority>1.0</priority>
   </url>
 </urlset>"""
