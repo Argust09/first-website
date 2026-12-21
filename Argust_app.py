@@ -11,6 +11,10 @@ from argust_engine import (
     CREATOR_NAME,
     CREATOR_NICKNAME,
     authenticate_user,
+    clear_device_session,
+    log_user_activity, 
+    set_user_ban_status,
+    verify_device_session,
     delete_custom_memory,
     extract_document_text,
     generate_exam_quiz,
@@ -34,11 +38,34 @@ HISTORY_FILE = "argust_chats.json"
 # 1. Page Configuration
 icon_path = "argust_icon.png" if os.path.exists("argust_icon.png") else "🤖"
 st.set_page_config(page_title="Argust AI Super-App", page_icon=icon_path, layout="centered")
-if "logged_in_user" not in st.session_state:
-     st.session_state.logged_in_user = None
+# Capture visitor IP address and browser/device info from request headers
+try:
+    headers = st.context.headers
+    forwarded_for = headers.get("X-Forwarded-For", "")
+    client_ip = forwarded_for.split(",")[0].strip() if forwarded_for else headers.get("Remote-Addr", "Unknown")
+    client_device = headers.get("User-Agent", "Unknown Browser")
+except Exception:
+    client_ip = "Unknown"
+    client_device = "Unknown Browser"
 
 if "logged_in_user" not in st.session_state:
     st.session_state.logged_in_user = None
+
+# Auto-restore login if a valid device session token is in the URL (?session=...)
+url_token = st.query_params.get("session", "")
+if not st.session_state.logged_in_user and url_token:
+    restored_user = verify_device_session(url_token)
+    if restored_user:
+        st.session_state.logged_in_user = restored_user
+    else:
+        st.query_params.clear()
+
+# Double-check user hasn't been banned mid-session
+if st.session_state.logged_in_user:
+    all_u = load_users()
+    if all_u.get(st.session_state.logged_in_user, {}).get("banned", False):
+        st.session_state.logged_in_user = None
+        st.query_params.clear()
 
 if not st.session_state.logged_in_user:
     col_left, col_mid, col_right = st.columns([1, 2, 1])
@@ -57,9 +84,10 @@ if not st.session_state.logged_in_user:
                 l_user = st.text_input("Username")
                 l_pass = st.text_input("PIN or Password", type="password")
                 if st.form_submit_button("🚀 Enter Argust AI", type="primary", use_container_width=True):
-                    ok, res = authenticate_user(l_user, l_pass)
+                    ok, res, token = authenticate_user(l_user, l_pass, client_ip, client_device)
                     if ok:
                         st.session_state.logged_in_user = res
+                        st.query_params["session"] = token
                         st.rerun()
                     else:
                         st.error(res)
@@ -69,9 +97,10 @@ if not st.session_state.logged_in_user:
                 s_user = st.text_input("Choose a Username", placeholder="e.g., tunde_01")
                 s_pass = st.text_input("Create a PIN or Password (min 4 chars)", type="password")
                 if st.form_submit_button("📓 Create My Private Notebook", type="primary", use_container_width=True):
-                    ok, res = register_user(s_user, s_pass)
+                    ok, res, token = register_user(s_user, s_pass, client_ip, client_device)
                     if ok:
                         st.session_state.logged_in_user = res
+                        st.query_params["session"] = token
                         st.success("Account & private notebook created!")
                         st.rerun()
                     else:
@@ -109,9 +138,11 @@ with st.sidebar:
     st.caption("All-in-One Intelligent Super-App")
     st.markdown(f"👤 Signed in as **`{current_user}`**")
     if st.button("🚪 Sign Out", use_container_width=True):
-        st.session_state.logged_in_user = None
-        st.session_state.is_argust_admin = False
-        st.rerun()
+         clear_device_session(current_user, st.query_params.get("session", ""))
+    st.query_params.clear()
+    st.session_state.logged_in_user = None
+    st.session_state.is_argust_admin = False
+    st.rerun()
 
     st.divider()
     active_page = st.radio(
@@ -258,15 +289,43 @@ if st.session_state.get("admin_view", False):
         m1.metric("Total Registered Users", len(users_db))
         m2.metric("Total Active API Keys", len(all_keys))
 
-        st.subheader("👥 Registered Users & Private Notebooks")
+        st.subheader("👥 Registered Users, Devices, Search Logs & Bans")
         if not users_db:
             st.info("No registered users yet.")
         else:
             for uname, udata in users_db.items():
-                st.markdown(
-                    f"- **`{uname}`** (Display: {udata.get('display_name', uname)}) — "
-                    f"Joined: `{udata.get('created', 'N/A')}` | Notebook Sheets: `{len(udata.get('notebook', {}))}`"
-                )
+                is_banned = udata.get("banned", False)
+                status_badge = "🚫 BANNED" if is_banned else "✅ Active"
+                with st.expander(f"{status_badge} — {uname} (IP: {udata.get('last_ip', 'Unknown')})"):
+                    st.markdown(
+                        f"**Display Name:** {udata.get('display_name', uname)} | "
+                        f"**Joined:** `{udata.get('created', 'N/A')}` | "
+                        f"**Notebook Sheets:** `{len(udata.get('notebook', {}))}`"
+                    )
+                    st.caption(f"🌐 **Last IP Address:** `{udata.get('last_ip', 'Unknown')}`")
+                    st.caption(f"📱 **Device / Browser:** `{udata.get('last_device', 'Unknown')}`")
+
+                    # Ban / Unban Toggle
+                    if uname != current_user:
+                        if not is_banned:
+                            if st.button(f"🚫 Ban '{uname}' From Argust", key=f"ban_{uname}", type="primary"):
+                                set_user_ban_status(uname, True)
+                                st.warning(f"User '{uname}' has been banned and logged out.")
+                                st.rerun()
+                        else:
+                            if st.button(f"✅ Unban '{uname}'", key=f"unban_{uname}"):
+                                set_user_ban_status(uname, False)
+                                st.success(f"User '{uname}' has been unbanned.")
+                                st.rerun()
+
+                    # Recent Search & Chat Activity Log
+                    logs = udata.get("activity_log", [])
+                    if not logs:
+                        st.caption("No searches or prompts logged yet.")
+                    else:
+                        st.markdown("**Recent Searches & Prompts:**")
+                        for entry in reversed(logs[-10:]):
+                            st.markdown(f"- `{entry.get('time')}` (`{entry.get('ip')}`): {entry.get('query')}")
 
         st.divider()
         st.subheader("🔑 All Platform API Keys (Monitor & Revoke)")
@@ -299,6 +358,7 @@ elif active_page == "💬 AI Chat":
 
     if prompt := st.chat_input("Ask Argust anything..."):
         current_messages.append({"role": "user", "content": prompt})
+        log_user_activity(current_user, prompt, client_ip)
         save_user_notebook(current_user, user_notebook)
         with st.chat_message("user"):
             st.markdown(prompt)

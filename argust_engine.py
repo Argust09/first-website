@@ -49,7 +49,7 @@ BACKEND_LLM_URL = "https://api." + "groq.com" + "/openai/v1"
 BACKEND_MODEL = "llama-3.1-8b-instant"
 
 # ==========================================
-# 1. USER ACCOUNTS & PRIVATE CHAT NOTEBOOKS
+# 1. USER ACCOUNTS, DEVICE SESSIONS, AUDIT LOGS & BANS
 # ==========================================
 def load_users() -> dict:
     if os.path.exists(USERS_FILE):
@@ -64,23 +64,62 @@ def save_users(users_dict: dict):
     with open(USERS_FILE, "w", encoding="utf-8") as f:
         json.dump(users_dict, f, indent=2)
 
-def register_user(username: str, password: str) -> tuple[bool, str]:
+def create_device_session(username: str, ip_addr: str = "Unknown", device_info: str = "Unknown") -> str:
+    """Creates a persistent session token so the user stays logged in after reload and records their IP/device."""
+    users = load_users()
+    if username not in users:
+        return ""
+    token = secrets.token_urlsafe(24)
+    sessions = users[username].setdefault("sessions", {})
+    sessions[token] = {
+        "ip": ip_addr,
+        "device": device_info[:90],
+        "last_seen": datetime.now().strftime("%Y-%m-%d %H:%M"),
+    }
+    users[username]["last_ip"] = ip_addr
+    users[username]["last_device"] = device_info[:90]
+    save_users(users)
+    return token
+
+def verify_device_session(token: str) -> str | None:
+    """Checks if a URL session token belongs to an active, non-banned user."""
+    if not token:
+        return None
+    users = load_users()
+    for uname, udata in users.items():
+        if udata.get("banned", False):
+            continue
+        if token in udata.get("sessions", {}):
+            return uname
+    return None
+
+def clear_device_session(username: str, token: str):
+    users = load_users()
+    if username in users and token in users[username].get("sessions", {}):
+        del users[username]["sessions"][token]
+        save_users(users)
+
+def register_user(username: str, password: str, ip_addr: str = "Unknown", device_info: str = "Unknown") -> tuple[bool, str, str]:
     clean_user = re.sub(r"[^a-zA-Z0-9_.-]", "", username.strip()).lower()
     if len(clean_user) < 3:
-        return False, "Username must be at least 3 characters (letters, numbers, _ or -)."
+        return False, "Username must be at least 3 characters (letters, numbers, _ or -).", ""
     if len(password.strip()) < 4:
-        return False, "PIN / Password must be at least 4 characters."
+        return False, "PIN / Password must be at least 4 characters.", ""
 
     users = load_users()
     if clean_user in users:
-        return False, "That username is already taken. Please choose another or Sign In."
+        return False, "That username is already taken. Please choose another or Sign In.", ""
 
     pw_hash = hashlib.sha256(password.strip().encode()).hexdigest()
-    # Automatically create the user's private "Textbook" with their first "Sheet" (chat)
     users[clean_user] = {
         "display_name": username.strip(),
         "pw_hash": pw_hash,
         "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "banned": False,
+        "last_ip": ip_addr,
+        "last_device": device_info[:90],
+        "sessions": {},
+        "activity_log": [],
         "notebook": {
             "Sheet 1 — Welcome": [
                 {
@@ -91,17 +130,47 @@ def register_user(username: str, password: str) -> tuple[bool, str]:
         }
     }
     save_users(users)
-    return True, clean_user
+    token = create_device_session(clean_user, ip_addr, device_info)
+    return True, clean_user, token
 
-def authenticate_user(username: str, password: str) -> tuple[bool, str]:
+def authenticate_user(username: str, password: str, ip_addr: str = "Unknown", device_info: str = "Unknown") -> tuple[bool, str, str]:
     clean_user = re.sub(r"[^a-zA-Z0-9_.-]", "", username.strip()).lower()
     users = load_users()
     if clean_user not in users:
-        return False, "Account not found. Switch to 'Create Account' to sign up!"
+        return False, "Account not found. Switch to 'Create Account' to sign up!", ""
+    if users[clean_user].get("banned", False):
+        return False, "🚫 This account has been suspended by the Argust Administrator for policy violations.", ""
+
     pw_hash = hashlib.sha256(password.strip().encode()).hexdigest()
     if not secrets.compare_digest(pw_hash, users[clean_user]["pw_hash"]):
-        return False, "Incorrect PIN / Password."
-    return True, clean_user
+        return False, "Incorrect PIN / Password.", ""
+
+    token = create_device_session(clean_user, ip_addr, device_info)
+    return True, clean_user, token
+
+def set_user_ban_status(username: str, banned: bool):
+    """Bans or unbans a user and revokes all their active device sessions when banned."""
+    users = load_users()
+    if username in users:
+        users[username]["banned"] = banned
+        if banned:
+            users[username]["sessions"] = {}
+        save_users(users)
+
+def log_user_activity(username: str, query_text: str, ip_addr: str = "Unknown"):
+    """Records what a registered user searches or asks so the owner can audit misuse."""
+    users = load_users()
+    if username in users:
+        logs = users[username].setdefault("activity_log", [])
+        logs.append({
+            "time": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "ip": ip_addr,
+            "query": query_text[:200],
+        })
+        # Keep the last 50 queries per user
+        users[username]["activity_log"] = logs[-50:]
+        users[username]["last_ip"] = ip_addr
+        save_users(users)
 
 def get_user_notebook(username: str) -> dict:
     users = load_users()
@@ -119,8 +188,7 @@ def save_user_notebook(username: str, notebook_dict: dict):
     if username in users:
         users[username]["notebook"] = notebook_dict
         save_users(users)
-
-# ==========================================
+        # ==========================================
 # 2. API KEY ISSUER, RATE LIMITER & ADMIN REVOKER
 # ==========================================
 def load_keys() -> dict:
