@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from ddgs import DDGS
 from fastapi import Depends, FastAPI, HTTPException, Security
 from fastapi.responses import FileResponse
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import APIKeyHeader
 from openai import OpenAI
 from pydantic import BaseModel
@@ -733,6 +734,13 @@ STUDY MATERIAL EXCERPT:
 # 5. FASTAPI SERVER FOR EXTERNAL USERS & PWA
 # ==========================================
 api_app = FastAPI(title="Argust Independent AI API")
+api_app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 api_key_header = APIKeyHeader(name="X-API-Key")
 
 def check_header(api_key: str = Security(api_key_header)):
