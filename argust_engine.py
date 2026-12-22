@@ -33,15 +33,17 @@ if not BACKEND_LLM_KEY:
 
 BACKEND_LLM_URL = "https://api." + "groq.com" + "/openai/v1"
 BACKEND_MODEL = "llama-3.1-8b-instant"
-SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+RAW_SB_URL = os.getenv("SUPABASE_URL", "")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
-if not SUPABASE_URL or not SUPABASE_KEY:
+if not RAW_SB_URL or not SUPABASE_KEY:
     try:
         import streamlit as st
-        SUPABASE_URL = SUPABASE_URL or str(st.secrets.get("SUPABASE_URL", "")).strip().rstrip("/")
+        RAW_SB_URL = RAW_SB_URL or str(st.secrets.get("SUPABASE_URL", ""))
         SUPABASE_KEY = SUPABASE_KEY or str(st.secrets.get("SUPABASE_KEY", "")).strip()
     except Exception:
         pass
+
+SUPABASE_URL = RAW_SB_URL.strip().split("/rest")[0].rstrip("/")
 
 _sb_client = None
 LAST_SUPABASE_ERROR = ""
