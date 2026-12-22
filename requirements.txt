@@ -8,3 +8,4 @@ tzdata
 pypdf
 python-docx
 python-pptx
+supabase

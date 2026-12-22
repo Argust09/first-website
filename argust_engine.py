@@ -33,22 +33,67 @@ if not BACKEND_LLM_KEY:
 
 BACKEND_LLM_URL = "https://api." + "groq.com" + "/openai/v1"
 BACKEND_MODEL = "llama-3.1-8b-instant"
+SUPABASE_URL = os.getenv("SUPABASE_URL", "")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "")
+if not SUPABASE_URL or not SUPABASE_KEY:
+    try:
+        import streamlit as st
+        SUPABASE_URL = SUPABASE_URL or st.secrets.get("SUPABASE_URL", "")
+        SUPABASE_KEY = SUPABASE_KEY or st.secrets.get("SUPABASE_KEY", "")
+    except Exception:
+        pass
 
-# ==========================================
-# 1. USER ACCOUNTS, DEVICE SESSIONS, AUDIT LOGS & BANS
-# ==========================================
-def load_users() -> dict:
-    if os.path.exists(USERS_FILE):
+_sb_client = None
+def get_supabase():
+    global _sb_client
+    if _sb_client is not None:
+        return _sb_client
+    if SUPABASE_URL and SUPABASE_KEY:
         try:
-            with open(USERS_FILE, "r", encoding="utf-8") as f:
+            from supabase import create_client
+            _sb_client = create_client(SUPABASE_URL, SUPABASE_KEY)
+            return _sb_client
+        except Exception:
+            return None
+    return None
+
+def cloud_load(store_key: str, local_file: str) -> dict:
+    sb = get_supabase()
+    if sb:
+        try:
+            res = sb.table("argust_store").select("data").eq("store_key", store_key).execute()
+            if res.data and len(res.data) > 0:
+                return res.data[0]["data"]
+            return {}
+        except Exception:
+            pass
+    if os.path.exists(local_file):
+        try:
+            with open(local_file, "r", encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
             return {}
     return {}
 
+def cloud_save(store_key: str, local_file: str, payload: dict):
+    sb = get_supabase()
+    if sb:
+        try:
+            sb.table("argust_store").upsert({"store_key": store_key, "data": payload}).execute()
+            return
+        except Exception:
+            pass
+    with open(local_file, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2)
+
+# ==========================================
+# 1. USER ACCOUNTS, DEVICE SESSIONS, AUDIT LOGS & BANS
+# ==========================================
+def load_users() -> dict:
+    return cloud_load("users", USERS_FILE)
+
 def save_users(users_dict: dict):
-    with open(USERS_FILE, "w", encoding="utf-8") as f:
-        json.dump(users_dict, f, indent=2)
+    cloud_save("users", USERS_FILE, users_dict)
 
 def create_device_session(username: str, ip_addr: str = "Unknown", device_info: str = "Unknown") -> str:
     """Creates a persistent session token so the user stays logged in after reload and records their IP/device."""
@@ -178,17 +223,10 @@ def save_user_notebook(username: str, notebook_dict: dict):
 # 2. API KEY ISSUER, RATE LIMITER & ADMIN REVOKER
 # ==========================================
 def load_keys() -> dict:
-    if os.path.exists(KEYS_FILE):
-        try:
-            with open(KEYS_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            return {}
-    return {}
+    return cloud_load("api_keys", KEYS_FILE)
 
 def save_keys(keys_dict: dict):
-    with open(KEYS_FILE, "w", encoding="utf-8") as f:
-        json.dump(keys_dict, f, indent=2)
+    cloud_save("api_keys", KEYS_FILE, keys_dict)
 
 def issue_new_api_key(user_label: str, owner: str = "admin", max_requests: int = 0) -> str:
     """Issues an API key tagged with owner username and optional request limit (0 = unlimited)."""
@@ -240,25 +278,19 @@ def revoke_api_key(key_hash: str) -> bool:
         return True
     return False
 
-if not os.path.exists(KEYS_FILE):
+if not load_keys():
     master_key = issue_new_api_key("Argust Master Internal Key", owner="admin", max_requests=0)
-    with open("argust_master.key", "w", encoding="utf-8") as f:
-        f.write(master_key)
 
 # ==========================================
 # 2b. CUSTOM MEMORY ("REMEMBER THAT...")
 # ==========================================
 def save_custom_memory(mem_dict: dict):
-    with open(MEMORY_FILE, "w", encoding="utf-8") as f:
-        json.dump(mem_dict, f, indent=2)
+    cloud_save("custom_memory", MEMORY_FILE, mem_dict)
 
 def load_custom_memory() -> dict:
-    if os.path.exists(MEMORY_FILE):
-        try:
-            with open(MEMORY_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except Exception:
-            return {}
+    data = cloud_load("custom_memory", MEMORY_FILE)
+    if data:
+        return data
     default_memory = {
         "creator_nickname": f"{CREATOR_NAME} is also known as {CREATOR_NICKNAME}.",
         "origin": f"Argust AI was engineered in Nigeria by {CREATOR_NAME} ({CREATOR_NICKNAME})."
