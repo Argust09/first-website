@@ -287,6 +287,11 @@ if st.session_state.get("admin_view", False):
         m1, m2 = st.columns(2)
         m1.metric("Total Registered Users", len(users_db))
         m2.metric("Total Active API Keys", len(all_keys))
+        import argust_engine
+        if argust_engine.get_supabase() and not argust_engine.LAST_SUPABASE_ERROR:
+            st.success("☁️ Supabase Permanent Cloud Database: CONNECTED")
+        else:
+            st.error(f"⚠️ Supabase Issue: {argust_engine.LAST_SUPABASE_ERROR or 'Client not initialized'}")
 
         st.subheader("👥 Registered Users, Devices, Search Logs & Bans")
         if not users_db:
