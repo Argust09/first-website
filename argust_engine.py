@@ -33,40 +33,47 @@ if not BACKEND_LLM_KEY:
 
 BACKEND_LLM_URL = "https://api." + "groq.com" + "/openai/v1"
 BACKEND_MODEL = "llama-3.1-8b-instant"
-SUPABASE_URL = os.getenv("SUPABASE_URL", "")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY", "")
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
 if not SUPABASE_URL or not SUPABASE_KEY:
     try:
         import streamlit as st
-        SUPABASE_URL = SUPABASE_URL or st.secrets.get("SUPABASE_URL", "")
-        SUPABASE_KEY = SUPABASE_KEY or st.secrets.get("SUPABASE_KEY", "")
+        SUPABASE_URL = SUPABASE_URL or str(st.secrets.get("SUPABASE_URL", "")).strip().rstrip("/")
+        SUPABASE_KEY = SUPABASE_KEY or str(st.secrets.get("SUPABASE_KEY", "")).strip()
     except Exception:
         pass
 
 _sb_client = None
+LAST_SUPABASE_ERROR = ""
+
 def get_supabase():
-    global _sb_client
+    global _sb_client, LAST_SUPABASE_ERROR
     if _sb_client is not None:
         return _sb_client
-    if SUPABASE_URL and SUPABASE_KEY:
-        try:
-            from supabase import create_client
-            _sb_client = create_client(SUPABASE_URL, SUPABASE_KEY)
-            return _sb_client
-        except Exception:
-            return None
-    return None
+    if not SUPABASE_URL or not SUPABASE_KEY:
+        LAST_SUPABASE_ERROR = "SUPABASE_URL or SUPABASE_KEY is empty."
+        return None
+    try:
+        from supabase import create_client
+        _sb_client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        LAST_SUPABASE_ERROR = ""
+        return _sb_client
+    except Exception as e:
+        LAST_SUPABASE_ERROR = f"Client init failed: {e}"
+        return None
 
 def cloud_load(store_key: str, local_file: str) -> dict:
+    global LAST_SUPABASE_ERROR
     sb = get_supabase()
     if sb:
         try:
             res = sb.table("argust_store").select("data").eq("store_key", store_key).execute()
+            LAST_SUPABASE_ERROR = ""
             if res.data and len(res.data) > 0:
                 return res.data[0]["data"]
             return {}
-        except Exception:
-            pass
+        except Exception as e:
+            LAST_SUPABASE_ERROR = f"Read failed ({store_key}): {e}"
     if os.path.exists(local_file):
         try:
             with open(local_file, "r", encoding="utf-8") as f:
@@ -76,13 +83,15 @@ def cloud_load(store_key: str, local_file: str) -> dict:
     return {}
 
 def cloud_save(store_key: str, local_file: str, payload: dict):
+    global LAST_SUPABASE_ERROR
     sb = get_supabase()
     if sb:
         try:
             sb.table("argust_store").upsert({"store_key": store_key, "data": payload}).execute()
+            LAST_SUPABASE_ERROR = ""
             return
-        except Exception:
-            pass
+        except Exception as e:
+            LAST_SUPABASE_ERROR = f"Write failed ({store_key}): {e}"
     with open(local_file, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2)
 
